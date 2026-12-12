@@ -25,9 +25,9 @@ import {
 export default function DashboardPage() {
   const { user, entitlements, loading } = useAuth();
   const [inboxes, setInboxes] = useState<AccountInboxItem[]>([]);
-  const [domains, setDomains] = useState<string[]>(['temporamail.app']);
+  const [domains, setDomains] = useState<string[]>(['temporamail.site']);
   const [customName, setCustomName] = useState('');
-  const [domain, setDomain] = useState('temporamail.app');
+  const [domain, setDomain] = useState('temporamail.site');
   const [ttlMinutes, setTtlMinutes] = useState(1440);
 
   const [selectedInbox, setSelectedInbox] = useState<AccountInboxItem | null>(null);
@@ -44,7 +44,7 @@ export default function DashboardPage() {
       setInboxes(inboxRes.inboxes);
       if (domRes.domains.length > 0) {
         setDomains(domRes.domains);
-        setDomain(domRes.domains[0] ?? 'temporamail.app');
+        setDomain(domRes.domains[0] ?? 'temporamail.site');
       }
     } catch {
       // Handled by auth guard

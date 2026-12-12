@@ -147,8 +147,8 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function LiveInbox() {
-  const [domains, setDomains] = useState<string[]>(['temporamail.app']);
-  const [selectedDomain, setSelectedDomain] = useState<string>('temporamail.app');
+  const [domains, setDomains] = useState<string[]>(['temporamail.site']);
+  const [selectedDomain, setSelectedDomain] = useState<string>('temporamail.site');
 
   // Multi-inbox tabs
   const [tabs, setTabs] = useState<StoredInboxTab[]>([]);
@@ -311,7 +311,7 @@ export function LiveInbox() {
         const d = await api.getDomains();
         if (!cancelled && d.domains.length > 0) {
           setDomains(d.domains);
-          setSelectedDomain(d.domains[0] ?? 'temporamail.app');
+          setSelectedDomain(d.domains[0] ?? 'temporamail.site');
         }
       } catch {
         // Keep default domain list
