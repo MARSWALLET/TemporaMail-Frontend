@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from '@/components/TurnstileWidget';
 import { api, ApiClientError } from '@/lib/api';
 
 function getPasswordStrength(pw: string): { label: string; score: number; color: string } {
@@ -16,6 +17,8 @@ function getPasswordStrength(pw: string): { label: string; score: number; color:
 export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,13 +27,19 @@ export default function SignupPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the verification check below first.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      await api.signup(email, password);
+      await api.signup(email, password, turnstileToken || undefined);
       setSent(true);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to create account');
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -157,9 +166,16 @@ export default function SignupPage() {
                 </div>
               </div>
 
+              <TurnstileWidget
+                onToken={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken('')}
+                resetKey={turnstileResetKey}
+                className="flex justify-center pt-1"
+              />
+
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-60"
               >
                 {submitting ? 'Creating account…' : 'Create account'}

@@ -158,7 +158,7 @@ async function apiRequest<T>(
 export const api = {
   // Anonymous / core inbox endpoints
   getDomains: () => apiRequest<{ domains: string[] }>('/domains'),
-  createInbox: (payload: { domain?: string; ttlMinutes?: number } = {}) =>
+  createInbox: (payload: { domain?: string; ttlMinutes?: number; turnstileToken?: string } = {}) =>
     apiRequest<CreatedInbox>('/inbox', { method: 'POST', body: payload }),
   getInboxStatus: (address: string) =>
     apiRequest<InboxStatus>(`/inbox/${encodeURIComponent(address)}`),
@@ -191,10 +191,10 @@ export const api = {
     `${API_BASE_URL}/api/v1/inbox/${encodeURIComponent(address)}/messages/${encodeURIComponent(msgId)}/attachments/${index}`,
 
   // Auth endpoints
-  signup: (email: string, password: string) =>
+  signup: (email: string, password: string, turnstileToken?: string) =>
     apiRequest<{ message: string }>('/auth/signup', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, ...(turnstileToken ? { turnstileToken } : {}) },
     }),
   verifyEmail: (token: string) =>
     apiRequest<{ verified: boolean; user: UserProfile }>(

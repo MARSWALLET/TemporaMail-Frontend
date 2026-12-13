@@ -57,6 +57,7 @@ import {
 } from '@/lib/workspacePrefs';
 import { EmailAnnotatorModal } from '@/components/EmailAnnotatorModal';
 import { CommandPalette, type PaletteAction } from '@/components/CommandPalette';
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from '@/components/TurnstileWidget';
 
 const MAX_TABS = 5;
 
@@ -186,12 +187,16 @@ export function LiveInbox() {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const [turnstileResetKey, setTurnstileResetKey] = useState<number>(0);
+  const [awaitingTurnstile, setAwaitingTurnstile] = useState<boolean>(false);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const prefsRef = useRef<WorkspacePrefs>(DEFAULT_WORKSPACE_PREFS);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const prefsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const turnstileTokenRef = useRef<string | null>(null);
+  const pendingCreateRef = useRef<{ domain?: string; replaceCurrent: boolean } | null>(null);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null,
@@ -262,13 +267,31 @@ export function LiveInbox() {
 
   const createNewTab = useCallback(
     async (domain?: string, replaceCurrent = false) => {
+      if (TURNSTILE_SITE_KEY && !turnstileTokenRef.current) {
+        pendingCreateRef.current = { domain, replaceCurrent };
+        setAwaitingTurnstile(true);
+        setLoadingInbox(true);
+        setError(null);
+        return;
+      }
+
+      const tokenToUse = turnstileTokenRef.current ?? undefined;
+      if (tokenToUse) {
+        turnstileTokenRef.current = null;
+        setTurnstileResetKey((k) => k + 1);
+      }
+
+      setAwaitingTurnstile(false);
       setLoadingInbox(true);
       setError(null);
       setAliasHint(null);
       setEditingAlias(false);
 
       try {
-        const created = await api.createInbox(domain ? { domain } : {});
+        const created = await api.createInbox({
+          ...(domain ? { domain } : {}),
+          ...(tokenToUse ? { turnstileToken: tokenToUse } : {}),
+        });
         const newTab: StoredInboxTab = { id: makeTabId(), inbox: created };
 
         setTabs((prev) => {
@@ -301,6 +324,22 @@ export function LiveInbox() {
     },
     [activeTabId],
   );
+
+  const handleTurnstileToken = useCallback(
+    (token: string) => {
+      turnstileTokenRef.current = token;
+      const pending = pendingCreateRef.current;
+      if (pending) {
+        pendingCreateRef.current = null;
+        void createNewTab(pending.domain, pending.replaceCurrent);
+      }
+    },
+    [createNewTab],
+  );
+
+  const handleTurnstileExpire = useCallback(() => {
+    turnstileTokenRef.current = null;
+  }, []);
 
   // Initial boot: fetch domains + hydrate persisted tabs or create first inbox
   useEffect(() => {
@@ -1391,6 +1430,28 @@ export function LiveInbox() {
             </button>
           </div>
         </div>
+
+        {TURNSTILE_SITE_KEY && (
+          <div
+            className={
+              awaitingTurnstile || error
+                ? 'mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-[#18181b]'
+                : 'pointer-events-none h-0 overflow-hidden opacity-0'
+            }
+          >
+            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+              {awaitingTurnstile
+                ? 'Completing quick browser verification to generate your inbox...'
+                : 'Security check'}
+            </span>
+            <TurnstileWidget
+              onToken={handleTurnstileToken}
+              onExpire={handleTurnstileExpire}
+              resetKey={turnstileResetKey}
+              size="compact"
+            />
+          </div>
+        )}
 
         {error && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300">
