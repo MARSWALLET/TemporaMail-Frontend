@@ -192,7 +192,7 @@ export const api = {
 
   // Auth endpoints
   signup: (email: string, password: string, turnstileToken?: string) =>
-    apiRequest<{ message: string }>('/auth/signup', {
+    apiRequest<{ message: string; autoVerified?: boolean; user?: UserProfile }>('/auth/signup', {
       method: 'POST',
       body: { email, password, ...(turnstileToken ? { turnstileToken } : {}) },
     }),
