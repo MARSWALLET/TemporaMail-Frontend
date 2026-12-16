@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, type PlanEntitlements, type UserProfile } from '@/lib/api';
+import { signOutFirebase } from '@/lib/firebase';
 
 interface AuthContextValue {
   readonly user: UserProfile | null;
@@ -50,7 +51,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api.logout();
+      await Promise.allSettled([api.logout(), signOutFirebase()]);
     } catch {
       // Clear local state even if session already expired
     }

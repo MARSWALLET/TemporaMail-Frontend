@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, Mail } from 'lucide-react';
-import { api, ApiClientError } from '@/lib/api';
+import { formatFirebaseAuthError, sendFirebasePasswordReset } from '@/lib/firebase';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -16,10 +16,10 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError(null);
     try {
-      await api.forgotPassword(email);
+      await sendFirebasePasswordReset(email);
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Something went wrong');
+      setError(formatFirebaseAuthError(err));
     } finally {
       setLoading(false);
     }

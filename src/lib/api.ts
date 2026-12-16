@@ -210,6 +210,11 @@ export const api = {
       method: 'POST',
       body: { mfaToken, code },
     }),
+  loginWithFirebase: (idToken: string, rememberMe: boolean = true, turnstileToken?: string) =>
+    apiRequest<{ authenticated: boolean; user: UserProfile }>('/auth/firebase', {
+      method: 'POST',
+      body: { idToken, rememberMe, ...(turnstileToken ? { turnstileToken } : {}) },
+    }),
   logout: () => apiRequest<{ loggedOut: boolean }>('/auth/logout', { method: 'POST', csrf: true }),
   logoutAll: () =>
     apiRequest<{ loggedOutAll: boolean }>('/auth/logout-all', { method: 'POST', csrf: true }),

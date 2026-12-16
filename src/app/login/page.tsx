@@ -7,6 +7,12 @@ import { useState, type FormEvent } from 'react';
 import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { api, ApiClientError } from '@/lib/api';
+import {
+  formatFirebaseAuthError,
+  signInWithFirebaseEmail,
+  signInWithFirebaseGoogle,
+  signOutFirebase,
+} from '@/lib/firebase';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,15 +31,37 @@ export default function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await api.login(email, password, rememberMe);
-      if (res.mfaRequired && res.mfaToken) {
-        setMfaToken(res.mfaToken);
-        return;
-      }
+      const { idToken } = await signInWithFirebaseEmail(email, password);
+      await api.loginWithFirebase(idToken, rememberMe);
       await refresh();
       router.push('/dashboard');
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to sign in');
+      if (err instanceof ApiClientError) {
+        await signOutFirebase();
+        setError(err.message);
+      } else {
+        setError(formatFirebaseAuthError(err));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { idToken } = await signInWithFirebaseGoogle();
+      await api.loginWithFirebase(idToken, rememberMe);
+      await refresh();
+      router.push('/dashboard');
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        await signOutFirebase();
+        setError(err.message);
+      } else {
+        setError(formatFirebaseAuthError(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -120,9 +148,11 @@ export default function LoginPage() {
           </form>
         ) : (
           <>
-            <a
-              href={api.getGoogleAuthUrl()}
-              className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/40"
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleGoogleSignIn()}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/40 disabled:opacity-60"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -143,7 +173,7 @@ export default function LoginPage() {
                 />
               </svg>
               Continue with Google
-            </a>
+            </button>
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-slate-200" />
